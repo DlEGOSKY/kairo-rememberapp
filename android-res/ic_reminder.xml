@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ícono de notificación de Kairo para Android.
+  Debe ser monocromo blanco sobre fondo transparente.
+  Copiar a: android/app/src/main/res/drawable/ic_reminder.xml
+  después de ejecutar: npx cap add android
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="24dp"
+  android:height="24dp"
+  android:viewportWidth="24"
+  android:viewportHeight="24">
+  <!-- Círculo del reloj -->
+  <path
+    android:strokeColor="@android:color/white"
+    android:strokeWidth="1.5"
+    android:fillColor="#00000000"
+    android:pathData="M12,3 A9,9 0 1,1 11.999,3 Z"/>
+  <!-- Manecilla de la hora -->
+  <path
+    android:strokeColor="@android:color/white"
+    android:strokeWidth="1.5"
+    android:strokeLineCap="round"
+    android:fillColor="#00000000"
+    android:pathData="M12,12 L9,8"/>
+  <!-- Manecilla de los minutos -->
+  <path
+    android:strokeColor="@android:color/white"
+    android:strokeWidth="1.5"
+    android:strokeLineCap="round"
+    android:fillColor="#00000000"
+    android:pathData="M12,12 L15.5,9.5"/>
+  <!-- Centro -->
+  <circle
+    android:fillColor="@android:color/white"
+    android:cx="12"
+    android:cy="12"
+    android:r="1.2"/>
+</vector>

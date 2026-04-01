@@ -1,0 +1,28 @@
+{
+  "appId": "com.kairo.app",
+  "appName": "Kairo",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_reminder",
+      "iconColor": "#2D9E6B",
+      "sound": "default"
+    },
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DARK"
+    },
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "backgroundColor": "#F7F6F2",
+      "androidSplashResourceName": "splash",
+      "showSpinner": false
+    },
+    "Preferences": {
+      "group": "kairo"
+    }
+  }
+}

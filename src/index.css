@@ -1,0 +1,175 @@
+/* === src/index.css === */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── Tokens ────────────────────────────────────────────── */
+:root {
+  --kairo-bg:         #F7F6F2;
+  --kairo-surface:    #FFFFFF;
+  --kairo-elevated:   #F0EEE8;
+  --kairo-border:     #E5E2D8;
+  --kairo-text:       #1A1916;
+  --kairo-muted:      #8C8880;
+  --kairo-green:      #2D9E6B;
+  --kairo-greenSoft:  #EBF7F2;
+  --kairo-alta:       #E05252;
+  --kairo-media:      #E8A735;
+  --kairo-baja:       #4A9EDB;
+  --sat: env(safe-area-inset-top,    0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+}
+.dark {
+  --kairo-bg:         #0F0F0D;
+  --kairo-surface:    #1A1A16;
+  --kairo-elevated:   #242420;
+  --kairo-border:     #2E2E28;
+  --kairo-text:       #F0EEE8;
+  --kairo-muted:      #706E68;
+  --kairo-green:      #3DBF82;
+  --kairo-greenSoft:  #1A2E24;
+}
+
+/* ─── Reset ─────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; height: 100%; overscroll-behavior: none; }
+body {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  background-color: var(--kairo-bg);
+  color: var(--kairo-text);
+  transition: background-color 0.25s ease, color 0.25s ease;
+  -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+}
+
+/* ─── MÓVIL — pantalla completa ─────────────────────────── */
+#root {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  background-color: var(--kairo-bg);
+}
+#phone-shell { height: 100%; display: flex; flex-direction: column; }
+#desktop-panel { display: none; }
+
+/* ─── TABLET / LAPTOP PEQUEÑA — carcasa centrada ────────── */
+@media (min-width: 600px) and (max-width: 1099px) {
+  body {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100dvh;
+    background-color: #C4C1BA;
+    background-image: radial-gradient(circle, #ADAAA3 1.5px, transparent 1.5px);
+    background-size: 22px 22px;
+  }
+  .dark body {
+    background-color: #111110;
+    background-image: radial-gradient(circle, #252521 1.5px, transparent 1.5px);
+    background-size: 22px 22px;
+  }
+  #root {
+    width: 390px;
+    height: min(88dvh, 820px);
+    border-radius: 44px;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.10), 0 32px 80px rgba(0,0,0,0.28), 0 8px 24px rgba(0,0,0,0.14);
+  }
+  #desktop-panel { display: none; }
+}
+
+/* ─── DESKTOP — grid de dos columnas bien definidas ─────── */
+@media (min-width: 1100px) {
+  html, body { height: 100%; }
+
+  body {
+    background-color: #141412;
+    background-image: radial-gradient(circle, #1E1E1A 1.5px, transparent 1.5px);
+    background-size: 22px 22px;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+  }
+  .dark body {
+    background-color: #0A0A08;
+    background-image: radial-gradient(circle, #161614 1.5px, transparent 1.5px);
+  }
+
+  /*
+    #root se convierte en un contenedor flex horizontal.
+    Ancho fijo total: 900px (carcasa 380 + panel 520).
+    Así el panel siempre tiene exactamente 520px — sin ambigüedad.
+  */
+  #root {
+    width: 900px;
+    max-width: 900px;
+    height: 100dvh;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    background: transparent;
+    overflow: visible;
+    gap: 0;
+  }
+
+  /* Columna izquierda: la carcasa del teléfono */
+  #phone-shell {
+    width: 380px;
+    flex-shrink: 0;
+    height: min(88dvh, 820px);
+    border-radius: 44px;
+    overflow: hidden;
+    background-color: var(--kairo-bg);
+    display: flex;
+    flex-direction: column;
+    box-shadow:
+      0 0 0 1px rgba(0,0,0,0.15),
+      0 48px 120px rgba(0,0,0,0.55),
+      0 16px 40px rgba(0,0,0,0.28);
+  }
+
+  /*
+    Columna derecha: el panel informativo.
+    Ancho exacto = 900 - 380 = 520px.
+    El texto tiene su propio max-width dentro del componente.
+  */
+  #desktop-panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 520px;
+    flex-shrink: 0;
+    height: 100dvh;
+    padding: 0 56px;
+    overflow: hidden;
+  }
+}
+
+/* ─── Scrollbar invisible ───────────────────────────────── */
+::-webkit-scrollbar { display: none; }
+* { scrollbar-width: none; -ms-overflow-style: none; }
+
+::selection { background-color: var(--kairo-greenSoft); color: var(--kairo-text); }
+:focus-visible { outline: 2px solid var(--kairo-green); outline-offset: 2px; border-radius: 4px; }
+
+input[type="date"], input[type="time"] {
+  appearance: none; -webkit-appearance: none;
+  background-color: var(--kairo-elevated); color: var(--kairo-text);
+  border: 1px solid var(--kairo-border); border-radius: 12px;
+  padding: 10px 14px; font-family: 'DM Sans', sans-serif; font-size: 15px; width: 100%;
+}
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  opacity: 0; position: absolute; right: 14px; cursor: pointer;
+}
+
+@layer utilities {
+  .pb-safe { padding-bottom: max(16px, var(--sab)); }
+  .scroll-area { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
+  .shimmer-bg {
+    background: linear-gradient(90deg, var(--kairo-elevated) 25%, var(--kairo-border) 50%, var(--kairo-elevated) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.6s infinite linear;
+  }
+}
