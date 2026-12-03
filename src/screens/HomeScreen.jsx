@@ -83,11 +83,11 @@ export default function HomeScreen() {
 
   async function handleSave(payload) {
     tapMedium()
-    if (editReminder) await update(editReminder.id, payload, cancel, schedule)
-    else              await add(payload, schedule)
+    if (editReminder) return update(editReminder.id, payload, cancel, schedule)
+    return add(payload, schedule)
   }
 
-  async function handleToggle(id) { tapLight();  await toggle(id, cancel) }
+  async function handleToggle(id) { tapLight();  await toggle(id, cancel, schedule) }
   async function handleDelete(id) { tapHeavy();  await remove(id, cancel) }
 
   return (

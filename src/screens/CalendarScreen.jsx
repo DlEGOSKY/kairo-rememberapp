@@ -90,7 +90,7 @@ export default function CalendarScreen() {
   // ─── Toggle ──────────────────────────────────────────────────────────────
 
   async function handleToggle(id) {
-    tapLight(); await toggle(id, cancel)
+    tapLight(); await toggle(id, cancel, schedule)
   }
 
   // ─── Editar ──────────────────────────────────────────────────────────────
@@ -115,12 +115,16 @@ export default function CalendarScreen() {
   async function handleSave(payload) {
     tapMedium()
     if (editReminder) {
-      await update(editReminder.id, payload, cancel, schedule)
+      const saved = await update(editReminder.id, payload, cancel, schedule)
+      if (!saved) return null
       setFormOpen(false); setEditReminder(null)
       setTimeout(() => setDetailOpen(true), 200)
+      return saved
     } else {
-      await add(payload, schedule)
+      const saved = await add(payload, schedule)
+      if (!saved) return null
       setFormOpen(false); setCreateDate(null)
+      return saved
     }
   }
 

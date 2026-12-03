@@ -1,6 +1,3 @@
-// === src/hooks/useReminders.js ===
-// ACTUALIZADO — toggle con deshacer en 3.5s antes de persistir
-
 import { useCallback } from 'react'
 import { useApp }  from '../context/AppContext'
 import { initDB }  from '../data/db'
@@ -18,161 +15,126 @@ function getDateOffset(offsetDays) {
   return toLocalDateString(d)
 }
 
+async function scheduleSavedReminder(db, reminder, scheduleNotif) {
+  if (reminder.completed || !reminder.time || !scheduleNotif) return reminder
+  try {
+    const notifId = Math.floor(Math.random() * 1_999_999_999) + 1
+    const saved = { ...reminder, notifId }
+    // Guarda el ID antes de programar para poder cancelar el aviso al reabrir.
+    await db.updateReminder(saved)
+    await scheduleNotif(saved)
+    return saved
+  } catch (error) {
+    console.error('[useReminders] Error preparando aviso:', error)
+    return reminder
+  }
+}
+
+const pendingWrites = new Map()
+
 export function useReminders() {
   const {
     reminders,
     addReminder: ctxAdd,
     updateReminder: ctxUpdate,
     removeReminder: ctxRemove,
-    toggleReminder: ctxToggle,
     showToast,
-    hideToast,
   } = useApp()
 
-  // ─── Agregar ──────────────────────────────────────────────────────────────
+  const write = useCallback((id, message, operation) => {
+    const previous = pendingWrites.get(id) ?? Promise.resolve()
+    const result = previous.then(operation).catch(error => {
+      console.error('[useReminders]', error)
+      showToast(message, 'error')
+      return null
+    })
+    pendingWrites.set(id, result)
+    return result.finally(() => {
+      if (pendingWrites.get(id) === result) pendingWrites.delete(id)
+    })
+  }, [showToast])
 
-  const add = useCallback(async (fields, scheduleNotif) => {
+  const add = useCallback((fields, scheduleNotif) => {
     const reminder = {
-      id:        crypto.randomUUID(),
-      title:     fields.title.trim(),
-      date:      fields.date,
-      time:      fields.time || null,
-      note:      fields.note?.trim() || null,
-      category:  fields.category  || 'personal',
-      priority:  fields.priority  || 'media',
+      id: crypto.randomUUID(),
+      title: fields.title.trim(),
+      date: fields.date,
+      time: fields.time || null,
+      note: fields.note?.trim() || null,
+      category: fields.category || 'personal',
+      priority: fields.priority || 'media',
       completed: false,
       createdAt: Date.now(),
-      notifId:   null,
-    }
-    let notifId = null
-    if (reminder.time && scheduleNotif) notifId = await scheduleNotif(reminder)
-    reminder.notifId = notifId
-
-    ctxAdd(reminder)
-    try {
-      const { addReminder } = await initDB()
-      await addReminder(reminder)
-    } catch (e) {
-      console.error('[useReminders] add error:', e)
-      showToast('No se pudo guardar', 'error')
-    }
-    showToast('Recordatorio guardado')
-    return reminder
-  }, [ctxAdd, showToast])
-
-  // ─── Editar ───────────────────────────────────────────────────────────────
-
-  const update = useCallback(async (id, fields, cancelNotif, scheduleNotif) => {
-    const existing = reminders.find(r => r.id === id)
-    if (!existing) return
-    if (existing.notifId && cancelNotif) await cancelNotif(existing.notifId)
-    const updated = {
-      ...existing,
-      title:    fields.title.trim(),
-      date:     fields.date,
-      time:     fields.time || null,
-      note:     fields.note?.trim() || null,
-      category: fields.category || existing.category,
-      priority: fields.priority || existing.priority,
-      notifId:  null,
-    }
-    if (updated.time && scheduleNotif) updated.notifId = await scheduleNotif(updated)
-    ctxUpdate(updated)
-    try {
-      const { updateReminder } = await initDB()
-      await updateReminder(updated)
-    } catch (e) {
-      console.error('[useReminders] update error:', e)
-      showToast('No se pudo actualizar', 'error')
-    }
-    showToast('Recordatorio actualizado')
-    return updated
-  }, [reminders, ctxUpdate, showToast])
-
-  // ─── Eliminar ─────────────────────────────────────────────────────────────
-
-  const remove = useCallback(async (id, cancelNotif) => {
-    const existing = reminders.find(r => r.id === id)
-    if (existing?.notifId && cancelNotif) await cancelNotif(existing.notifId)
-    ctxRemove(id)
-    try {
-      const { removeReminder } = await initDB()
-      await removeReminder(id)
-    } catch (e) {
-      console.error('[useReminders] remove error:', e)
-    }
-    showToast('Recordatorio eliminado')
-  }, [reminders, ctxRemove, showToast])
-
-  // ─── Toggle con DESHACER ──────────────────────────────────────────────────
-  /*
-    Patrón optimistic con ventana de deshacer:
-    1. Actualiza el estado en memoria de inmediato (la UI responde al instante)
-    2. Muestra Toast con botón "Deshacer" durante 3.5s
-    3a. Si el usuario NO toca nada → persiste en IndexedDB al completar el timer
-    3b. Si el usuario toca "Deshacer" → revierte el estado en memoria, no escribe nada
-
-    Esto evita el caso "completé por error" sin necesidad de confirmación modal.
-  */
-  const toggle = useCallback(async (id, cancelNotif) => {
-    const existing = reminders.find(r => r.id === id)
-    if (!existing) return
-
-    const willBeCompleted = !existing.completed
-
-    // Cancelar notificación si se está completando
-    if (willBeCompleted && existing.notifId && cancelNotif) {
-      await cancelNotif(existing.notifId)
+      notifId: null,
     }
 
-    const updated = {
-      ...existing,
-      completed: willBeCompleted,
-      notifId:   willBeCompleted ? null : existing.notifId,
-    }
+    return write(reminder.id, 'No se pudo guardar', async () => {
+      const db = await initDB()
+      await db.addReminder(reminder)
+      const saved = await scheduleSavedReminder(db, reminder, scheduleNotif)
+      ctxAdd(saved)
+      showToast('Recordatorio guardado')
+      return saved
+    })
+  }, [write, ctxAdd, showToast])
 
-    // Optimistic update inmediato
-    ctxToggle(id)
+  const update = useCallback((id, fields, cancelNotif, scheduleNotif) =>
+    write(id, 'No se pudo actualizar', async () => {
+      const db = await initDB()
+      const existing = await db.getReminderById(id)
+      if (!existing) return null
+      const updated = {
+        ...existing,
+        title: fields.title.trim(),
+        date: fields.date,
+        time: fields.time || null,
+        note: fields.note?.trim() || null,
+        category: fields.category || existing.category,
+        priority: fields.priority || existing.priority,
+        notifId: null,
+      }
+      await db.updateReminder(updated)
+      await cancelNotif?.(existing.notifId)
+      const saved = await scheduleSavedReminder(db, updated, scheduleNotif)
+      ctxUpdate(saved)
+      showToast('Recordatorio actualizado')
+      return saved
+    }), [write, ctxUpdate, showToast])
 
-    if (willBeCompleted) {
-      // Mostrar toast con Deshacer
-      let undone = false
+  const remove = useCallback((id, cancelNotif) =>
+    write(id, 'No se pudo eliminar', async () => {
+      const db = await initDB()
+      const existing = await db.getReminderById(id)
+      if (!existing) return null
+      await db.removeReminder(id)
+      await cancelNotif?.(existing.notifId)
+      ctxRemove(id)
+      showToast('Recordatorio eliminado')
+      return true
+    }), [write, ctxRemove, showToast])
 
-      showToast(
-        `Listo: ${existing.title.length > 22 ? existing.title.slice(0, 22) + '…' : existing.title}`,
-        'success',
-        {
+  const setCompleted = useCallback((id, cancelNotif, scheduleNotif, undo = false) =>
+    write(id, 'No se pudo cambiar el estado', async () => {
+      const db = await initDB()
+      const existing = await db.getReminderById(id)
+      if (!existing || (undo && !existing.completed)) return null
+
+      const updated = { ...existing, completed: !existing.completed, notifId: null }
+      await db.updateReminder(updated)
+      await cancelNotif?.(existing.notifId)
+      const saved = await scheduleSavedReminder(db, updated, scheduleNotif)
+      ctxUpdate(saved)
+
+      if (saved.completed) {
+        const title = saved.title.length > 22 ? saved.title.slice(0, 22) + '…' : saved.title
+        showToast(`Listo: ${title}`, 'success', {
           duration: 3500,
           actionLabel: 'Deshacer',
-          onAction: () => {
-            undone = true
-            // Revertir en memoria — ctxToggle alterna, así que llamarlo de nuevo lo deshace
-            ctxToggle(id)
-          },
-        }
-      )
-
-      // Persistir en DB solo si no se deshizo en los 3.5s
-      setTimeout(async () => {
-        if (undone) return
-        try {
-          const { updateReminder } = await initDB()
-          await updateReminder(updated)
-        } catch (e) {
-          console.error('[useReminders] toggle persist error:', e)
-        }
-      }, 3600) // 100ms de margen tras el dismiss del toast
-
-    } else {
-      // Desmarcar: persiste inmediatamente, sin toast (acción intencional)
-      try {
-        const { updateReminder } = await initDB()
-        await updateReminder(updated)
-      } catch (e) {
-        console.error('[useReminders] toggle error:', e)
+          onAction: () => setCompleted(id, cancelNotif, scheduleNotif, true),
+        })
       }
-    }
-  }, [reminders, ctxToggle, showToast])
+      return saved
+    }), [write, ctxUpdate, showToast])
 
   // ─── Secciones ────────────────────────────────────────────────────────────
 
@@ -228,7 +190,7 @@ export function useReminders() {
 
   return {
     reminders,
-    add, update, remove, toggle,
+    add, update, remove, toggle: setCompleted,
     getSections, getByDate, getDatesWithReminders,
     toLocalDateString, getDateOffset,
   }

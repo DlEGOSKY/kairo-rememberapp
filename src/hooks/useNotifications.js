@@ -16,12 +16,6 @@
 import { useCallback } from 'react'
 import { useApp } from '../context/AppContext'
 
-// Generador de IDs numéricos únicos para las notificaciones
-// Capacitor LocalNotifications requiere IDs numéricos
-function generateNotifId() {
-  return Math.floor(Math.random() * 2_000_000_000)
-}
-
 /*
   Calcula el Date de la notificación:
   N minutos antes de la hora del recordatorio en la fecha local.
@@ -78,14 +72,7 @@ export function useNotifications() {
   // ─── Programar notificación ───────────────────────────────────────────────
 
   const schedule = useCallback(async (reminder) => {
-    // No programar si no hay hora definida
-    if (!reminder.time) return null
-
-    // Verificar o solicitar permiso
-    if (!settings.notificationsEnabled) {
-      const granted = await requestPermission()
-      if (!granted) return null
-    }
+    if (!reminder.time || reminder.completed || !settings.notificationsEnabled) return null
 
     const advanceMinutes = settings.defaultAdvanceMinutes ?? 15
     const notifDate      = getNotificationDate(reminder, advanceMinutes)
@@ -93,12 +80,14 @@ export function useNotifications() {
     // No programar si la notificación sería en el pasado
     if (notifDate <= new Date()) return null
 
-    const notifId = generateNotifId()
+    const notifId = reminder.notifId
     const body    = buildNotifText(reminder, advanceMinutes)
 
     try {
       if (isCapacitorNative()) {
         const { LocalNotifications } = await import('@capacitor/local-notifications')
+        const { display } = await LocalNotifications.checkPermissions()
+        if (display !== 'granted') return null
         await LocalNotifications.schedule({
           notifications: [{
             id:    notifId,
@@ -111,7 +100,7 @@ export function useNotifications() {
         })
       } else {
         // Web fallback: setTimeout para simular la notificación
-        scheduleWebNotification(notifId, body, notifDate)
+        if (!scheduleWebNotification(notifId, body, notifDate)) return null
       }
 
       return notifId
@@ -119,7 +108,7 @@ export function useNotifications() {
       console.error('[useNotifications] Error programando notificación:', err)
       return null
     }
-  }, [settings.notificationsEnabled, settings.defaultAdvanceMinutes, requestPermission])
+  }, [settings.notificationsEnabled, settings.defaultAdvanceMinutes])
 
   // ─── Cancelar notificación ────────────────────────────────────────────────
 
@@ -138,9 +127,26 @@ export function useNotifications() {
     }
   }, [])
 
+  const cancelPending = useCallback(async () => {
+    if (isCapacitorNative()) {
+      const { LocalNotifications } = await import('@capacitor/local-notifications')
+      const { notifications } = await LocalNotifications.getPending()
+      if (notifications.length) {
+        await LocalNotifications.cancel({
+          notifications: notifications.map(({ id }) => ({ id })),
+        })
+      }
+      return
+    }
+
+    for (const id of webNotifTimeouts.keys()) cancelWebNotification(id)
+  }, [])
+
   return {
     schedule,
     cancel,
+    cancelPending,
+    isNative: isCapacitorNative(),
     requestPermission,
     notificationsEnabled: settings.notificationsEnabled,
   }
@@ -170,6 +176,7 @@ function scheduleWebNotification(notifId, body, notifDate) {
   }, delay)
 
   webNotifTimeouts.set(notifId, timeoutId)
+  return true
 }
 
 function cancelWebNotification(notifId) {

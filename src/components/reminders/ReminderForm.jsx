@@ -218,17 +218,21 @@ export default function ReminderForm({ open, onClose, onSave, reminder = null, i
   }
 
   async function handleSave() {
-    if (!validate()) return
+    if (saving || !validate()) return
     setSaving(true)
-    await onSave({
-      title:    form.title.trim(),
-      date:     form.date,
-      time:     form.allDay ? null : (form.time || null),
-      category: form.category,
-      priority: form.priority,
-      note:     form.note.trim() || null,
-    })
-    onClose()
+    try {
+      const saved = await onSave({
+        title:    form.title.trim(),
+        date:     form.date,
+        time:     form.allDay ? null : (form.time || null),
+        category: form.category,
+        priority: form.priority,
+        note:     form.note.trim() || null,
+      })
+      if (saved) onClose()
+    } finally {
+      setSaving(false)
+    }
   }
 
   const activeShortcut = getActiveShortcut(form.date)

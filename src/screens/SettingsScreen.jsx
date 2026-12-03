@@ -1,3 +1,4 @@
+import { useApp } from '../context/AppContext'
 // === src/screens/SettingsScreen.jsx ===
 // ACTUALIZADO — layout responsive: 1 columna en móvil, 2 columnas en desktop via CSS
 
@@ -80,7 +81,8 @@ const ADVANCE_OPTIONS = [{ value: 10, label: '10 min' }, { value: 15, label: '15
 
 export default function SettingsScreen() {
   const { settings, updateOne, resetAll } = useSettings()
-  const { requestPermission }             = useNotifications()
+  const { requestPermission, cancelPending, isNative } = useNotifications()
+  const { showToast } = useApp()
   const { tapLight }                      = useHaptics()
 
   async function handleTheme(v)   { tapLight(); await updateOne('theme', v) }
@@ -89,7 +91,13 @@ export default function SettingsScreen() {
   async function handleNotifications(v) {
     tapLight()
     if (v) { const ok = await requestPermission(); if (!ok) return }
-    await updateOne('notificationsEnabled', v)
+    try {
+      if (!v) await cancelPending()
+      await updateOne('notificationsEnabled', v)
+    } catch (error) {
+      console.error('[Settings] Error cambiando avisos:', error)
+      showToast('No se pudieron cambiar los avisos', 'error')
+    }
   }
 
   return (
@@ -118,7 +126,9 @@ export default function SettingsScreen() {
         {/* ── Notificaciones ─────────── */}
         <SectionTitle>Notificaciones</SectionTitle>
         <div className="mx-5 rounded-2xl overflow-hidden border border-kairo-border dark:border-kairo-dark-border">
-          <SettingRow label="Notificaciones" sublabel={settings.notificationsEnabled ? 'Activadas' : 'Desactivadas'} first>
+          <SettingRow label="Notificaciones" sublabel={
+            isNative ? 'Avisos del dispositivo' : 'En web, los avisos requieren que Kairo siga abierto'
+          } first>
             <Toggle value={settings.notificationsEnabled} onChange={handleNotifications} />
           </SettingRow>
           <SettingRow label="Aviso con anticipación" sublabel="Para recordatorios con hora" last stack>
