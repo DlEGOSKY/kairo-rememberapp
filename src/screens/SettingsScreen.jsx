@@ -2,6 +2,7 @@ import { useApp } from '../context/AppContext'
 // === src/screens/SettingsScreen.jsx ===
 // ACTUALIZADO — layout responsive: 1 columna en móvil, 2 columnas en desktop via CSS
 
+import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { useSettings }      from '../hooks/useSettings'
 import { useNotifications } from '../hooks/useNotifications'
@@ -82,8 +83,30 @@ const ADVANCE_OPTIONS = [{ value: 10, label: '10 min' }, { value: 15, label: '15
 export default function SettingsScreen() {
   const { settings, updateOne, resetAll } = useSettings()
   const { requestPermission, cancelPending, isNative } = useNotifications()
-  const { showToast } = useApp()
+  const { showToast, setReminders } = useApp()
+  const [restoring, setRestoring] = useState(false)
   const { tapLight }                      = useHaptics()
+
+  async function handleRestore(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || restoring) return
+
+    setRestoring(true)
+    try {
+      const backup = JSON.parse(await file.text())
+      const { initDB } = await import('../data/db')
+      const db = await initDB()
+      const count = await db.restoreReminders(backup)
+      setReminders(await db.getAllReminders())
+      showToast(count === 1 ? 'Se restauró 1 recordatorio' : `Se restauraron ${count} recordatorios`)
+    } catch (error) {
+      console.error('[Settings] Error restaurando respaldo:', error)
+      showToast('No se pudo restaurar el respaldo', 'error')
+    } finally {
+      setRestoring(false)
+    }
+  }
 
   async function handleTheme(v)   { tapLight(); await updateOne('theme', v) }
   async function handleAdvance(v) { tapLight(); await updateOne('defaultAdvanceMinutes', v) }
@@ -169,6 +192,16 @@ export default function SettingsScreen() {
             >
               Exportar
             </motion.button>
+          </SettingRow>
+          <SettingRow label="Restaurar recordatorios" sublabel="Agrega los recordatorios del archivo y conserva los actuales. Los avisos se configuran al editar." stack>
+            <input
+              type="file"
+              accept=".json,application/json"
+              aria-label="Seleccionar respaldo de Kairo"
+              disabled={restoring}
+              onChange={handleRestore}
+              className="max-w-full text-xs"
+            />
           </SettingRow>
           <SettingRow label="Restablecer ajustes" sublabel="Vuelve a los valores por defecto" last>
             <motion.button

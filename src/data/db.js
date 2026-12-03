@@ -53,6 +53,7 @@ export async function initDB() {
   */
   return {
     getAllReminders,
+    restoreReminders,
     getRemindersByDate,
     getReminderById,
     addReminder,
@@ -159,4 +160,46 @@ function sortByDateTime(a, b) {
   if (!a.time) return 1
   if (!b.time) return -1
   return a.time < b.time ? -1 : 1
+}
+
+async function restoreReminders(backup) {
+  if (!Array.isArray(backup)) throw new Error('Formato de respaldo no válido')
+  const records = backup.map(record => {
+    if (!record || typeof record.id !== 'string' || !record.id ||
+        typeof record.title !== 'string' || !record.title.trim() ||
+        typeof record.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(record.date) ||
+        (record.time != null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(record.time)) ||
+        typeof record.completed !== 'boolean') {
+      throw new Error('El respaldo contiene un recordatorio no válido')
+    }
+    return {
+      id: record.id,
+      title: record.title,
+      date: record.date,
+      time: record.time ?? null,
+      completed: record.completed,
+      note: typeof record.note === 'string' ? record.note : null,
+      category: typeof record.category === 'string' ? record.category : 'personal',
+      priority: typeof record.priority === 'string' ? record.priority : 'media',
+      createdAt: Number.isFinite(record.createdAt) ? record.createdAt : Date.now(),
+      notifId: null,
+    }
+  })
+
+  const db = await getDB()
+  const tx = db.transaction(STORE, 'readwrite')
+  const done = tx.done
+  let added = 0
+  try {
+    for (const record of records) {
+      if (await tx.store.getKey(record.id) !== undefined) continue
+      await tx.store.add(record)
+      added++
+    }
+    await done
+    return added
+  } catch (error) {
+    await done.catch(() => {})
+    throw error
+  }
 }
