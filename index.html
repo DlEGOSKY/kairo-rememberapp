@@ -39,19 +39,5 @@
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
 
-    <!--
-      Registro del Service Worker para funcionamiento offline.
-      Solo en producción — en dev el SW no se registra para no
-      interferir con el hot reload de Vite.
-    -->
-    <script>
-      if ('serviceWorker' in navigator && import.meta.env.PROD) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').catch(() => {
-            // SW no crítico — la app funciona sin él en dev
-          })
-        })
-      }
-    </script>
   </body>
 </html>
